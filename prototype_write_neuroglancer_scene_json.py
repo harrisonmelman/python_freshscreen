@@ -34,7 +34,7 @@ def make_scene(scene_layers: list, voxel_sizes: list, cross_section_scale: float
     }
 
 
-def single_image_scene(data_ds: Dataset, label_ds: Dataset, is_stereotaxic=True, overlay_layers=[], color_overlay: str|None=None):
+def single_image_scene(data_ds: Dataset, label_ds: Dataset, is_stereotaxic=True, overlay_layers=None, color_overlay: str|None=None):
     """Function to build the scene for our most typical use case: one image volume and one labelset
         inputs:
         data_file -- name of the root folder of data file, as it sits on S3
@@ -82,6 +82,8 @@ def single_image_scene(data_ds: Dataset, label_ds: Dataset, is_stereotaxic=True,
     # for each, copy RCCF labels layer into a new layer
     # update the lookup table
     # will use the same label precomputed file for all
+    # if overlay_layers is None, it is replaced by empty list, which is loopable
+    overlay_layers = overlay_layers or []
     for lut_file in overlay_layers:
         lut_dict = convert_lut_file(lut_file)
         name = Path(lut_file).stem
@@ -96,7 +98,7 @@ def single_image_scene(data_ds: Dataset, label_ds: Dataset, is_stereotaxic=True,
     return data
 
 
-def write_grayscale_json(data_ds: Dataset, label_ds: Dataset, output_file: str, is_stereotaxic=True, overlay_layers=[], color_overlay: str|None=None):
+def write_grayscale_json(data_ds: Dataset, label_ds: Dataset, output_file: str, is_stereotaxic=True, overlay_layers=None, color_overlay: str|None=None):
     """builds the scene for one image volume and writes it to output_file as a freshscreen display json
 
     the n5 file is expected to be in the same folder as output_file."""
@@ -107,13 +109,14 @@ def write_grayscale_json(data_ds: Dataset, label_ds: Dataset, output_file: str, 
 # !!! this one ONLY gets heirarchial data from freshscreen.
 # lsd only gets folders. this will only get .n5 and .precomputed datasets
 # will not edit right now, will handle nhdr find code solely in the find_nhdr_file function
-def get_file_list_from_freshscreen(spec_id_fresh: str, contrast_list: list=[]):
+def get_file_list_from_freshscreen(spec_id_fresh: str, contrast_list=None):
     # on windows i had to split this up because pipes are playing funny (read: not working). do not fully understand why.
     # TODO: test this doesn't break everything on mac
     # i think that i need to do with open... several times because i am usig the command line to read from the file (with grep and awk). python having the file open locks it from other prying eyes. there MIGHT(??) be a work around to this
     # this is the full command as you would run it on the command line
     # TODO: also, subprocess.run takes stdin as an argument. i am supposed to be able to pass a file handle to it, but that isn't working. that might be mroe reliable then what i am currently doing+
     #cmd_str="{} lsd freshscreen:d3mof5o | grep {} | awk '{{print $5}}'".format(RCLONE, spec_id_fresh)
+    contrast_list = contrast_list or []
     cmd_str="{} lsd freshscreen:d3mof5o".format(RCLONE)
     a=subprocess.run(cmd_str, shell=True, capture_output=True)
     temp_file_list = TEMP_DIR / "subprocess_output"
@@ -149,7 +152,7 @@ def get_file_list_from_freshscreen(spec_id_fresh: str, contrast_list: list=[]):
 
 
 def process_one_image(n5_filepath: str, output_dir: str, data_nhdr_file: str, label_nhdr_file: str,\
-                    label_precomputed_file: str|None=None, is_stereotaxic=True, overlay_layers=[], color_overlay: str|None=None):
+                    label_precomputed_file: str|None=None, is_stereotaxic=True, overlay_layers=None, color_overlay: str|None=None):
     """Setup Neuroglancer scene and write the Freshscreen display JSON for one n5 file
 
     n5_file = full file path to the n5 file in local storage (within B:/freshscreen_library probably)
@@ -182,10 +185,11 @@ def process_one_image(n5_filepath: str, output_dir: str, data_nhdr_file: str, la
     write_grayscale_json(volume_dataset, label_dataset, output_file, is_stereotaxic=is_stereotaxic, overlay_layers=overlay_layers, color_overlay=color_overlay)
 
 
-def loop_through_specimen_in_freshscreen(spec_id: str, output_dir: str, nhdr_dir: str, label_precomputed_file: str|None=None, contrast_list=[], is_stereotaxic=True):
+def loop_through_specimen_in_freshscreen(spec_id: str, output_dir: str, nhdr_dir: str, label_precomputed_file: str|None=None, contrast_list=None, is_stereotaxic=True):
     """loops through all n5 or precomputed files in s3 connected to the provided specimen id.  Skips over color files"""
 
     spec_id_fresh = spec_id.replace("_", "-") # follows freshscreen specifications i.e. no underscores allowed
+    contrast_list = contrast_list or []
     filelist = get_file_list_from_freshscreen(spec_id_fresh, contrast_list)
     print(filelist)
 
