@@ -12,8 +12,7 @@ import sys
 from freshscreen import ingest
 from freshscreen.config import RCLONE, TEMP_DIR
 from freshscreen.contrasts import get_default_color_overlay
-from freshscreen.geometry import flip_xform_dimension, get_crossSectionScale_factor,\
-    make_empty_transform, update_dimensions, update_matrix_transform
+from freshscreen.geometry import get_crossSectionScale_factor, source_transform
 from freshscreen.luts import convert_lut_file, load_segment_colors
 from freshscreen.naming import get_contrast_from_filename, get_runno_from_filename, pathjoin
 from freshscreen.output import  write_freshscreen_display_json 
@@ -121,8 +120,7 @@ def setup_rccf_label_layer(label_precomputed_file: str, label_ds: Dataset, is_st
         "type": "segmentation",
         "source": {
             "url": label_ds.url,
-            "transform": make_empty_transform(),
-            #"transform": source_transform(),  # once i finish that function
+            "transform": source_transform(label_ds.space_directions, label_ds.space_origin,label_ds.voxel_size,label_ds.voxel_size, is_stereotaxic=is_stereotaxic),
             "subsources": {"default": True, "bounds": False, "properties": True, "mesh": True},
             "enableDefaultSubsources": False,
         },
@@ -133,13 +131,6 @@ def setup_rccf_label_layer(label_precomputed_file: str, label_ds: Dataset, is_st
         "name": "{} {}".format(label_ds.runno, label_ds.contrast),
         "segmentColors": load_segment_colors("RCCF"),
     }
-
-
-    update_dimensions(rccf_label_layer, label_ds.voxel_size, "inputDimensions", job_id="RCCF label layer")
-    update_dimensions(rccf_label_layer, label_ds.voxel_size, "outputDimensions", job_id="RCCF label layer")
-
-    update_matrix_transform(rccf_label_layer["source"]["transform"]["matrix"], label_ds, label_ds.voxel_size, is_stereotaxic)
-    flip_xform_dimension(rccf_label_layer["source"]["transform"]["matrix"])
     return rccf_label_layer
 
 
@@ -153,7 +144,7 @@ def setup_one_image_layer(data_file: str, data_ds: Dataset, label_ds: Dataset, i
         "type": "image",
         "source": {
             "url": data_ds.url,
-            "transform": make_empty_transform(),
+            "transform": source_transform(data_ds.space_directions, data_ds.space_origin,data_ds.voxel_size,label_ds.voxel_size, is_stereotaxic=is_stereotaxic),
         },
         "tab": "rendering",
         "opacity": 1,
@@ -168,9 +159,6 @@ def setup_one_image_layer(data_file: str, data_ds: Dataset, label_ds: Dataset, i
         image_layer["name"] = "{} {} {}".format(data_ds.runno, spec_id, data_ds.contrast)
     else:
         image_layer["name"] = "{} {}".format(data_ds.runno, data_ds.contrast)
-
-    update_dimensions(image_layer, data_ds.voxel_size, "inputDimensions", job_id="image layer")
-    update_dimensions(image_layer, label_ds.voxel_size, "outputDimensions", job_id="image layer")
 
     # update shader controls (default window and level)
     # range is range of data to be rendered on screen
@@ -191,8 +179,6 @@ def setup_one_image_layer(data_file: str, data_ds: Dataset, label_ds: Dataset, i
         image_layer["shaderControls"] = {"black": display_range["range"][0]/255}
         image_layer["shaderControls"] = {"white": display_range["range"][1]/255}
         image_layer["shader"] = RGB_SHADER
-    update_matrix_transform(image_layer["source"]["transform"]["matrix"], data_ds, label_ds.voxel_size, is_stereotaxic)
-    flip_xform_dimension(image_layer["source"]["transform"]["matrix"])
 
     return image_layer
 
