@@ -10,25 +10,25 @@ import subprocess
 import sys
 
 from freshscreen import ingest
+from freshscreen import layers
 from freshscreen.config import RCLONE, TEMP_DIR
 from freshscreen.contrasts import get_default_color_overlay
-from freshscreen.geometry import get_crossSectionScale_factor, source_transform
-from freshscreen.luts import convert_lut_file, load_segment_colors
+from freshscreen.geometry import get_crossSectionScale_factor
 from freshscreen.naming import get_contrast_from_filename, get_runno_from_filename, pathjoin
 from freshscreen.output import  write_freshscreen_display_json 
-from freshscreen.shaders import RGB_SHADER, grayscale_shader
 from freshscreen.dataset import Dataset
+from freshscreen.luts import convert_lut_file
 
 
-def make_scene(layers: list, voxel_sizes: list, cross_section_scale: float):
+def make_scene(scene_layers: list, voxel_sizes: list, cross_section_scale: float):
     """returns the dict for a full neuroglancer scene. layers[0] must be the image layer, which is what opens in the side panel"""
     return {
         "dimensions": {axis: [size, "m"] for axis, size in zip("xyz", voxel_sizes)},
         "position": [0, 0, 0],
         "crossSectionScale": cross_section_scale,
         "projectionScale": 2048,
-        "layers": layers,
-        "selectedLayer": {"size": 677, "visible": True, "layer": layers[0]["name"]},
+        "layers": scene_layers,
+        "selectedLayer": {"size": 677, "visible": True, "layer": scene_layers[0]["name"]},
         "layout": "4panel",
     }
 
@@ -71,17 +71,10 @@ def single_image_scene(data_file: str, label_precomputed_file: str, data_ds: Dat
             one for each SPECIMEN. should be the same parameters for all (except origin transform)"""
     _,data_file = os.path.split(data_file)
 
-    ###**************####
-    # create image layer
-    ###**************####"
-    image_layer = setup_one_image_layer(data_file, data_ds, label_ds, is_stereotaxic=is_stereotaxic, color_overlay=color_overlay, n5file_dir=n5_dir)
 
-    ###**************####
-    # create rCCF label layer
-    ###**************####
-    # again for labels we do NOT want a single color overlay, they are being colored by RCCF colors (or by statistical overlay)
-    rccf_label_layer = setup_rccf_label_layer(label_precomputed_file, label_ds, is_stereotaxic=is_stereotaxic)
-    layers = [image_layer, rccf_label_layer]
+    image_layer = layers.make_image_layer(data_ds, label_ds, is_stereotaxic=is_stereotaxic, color_overlay=color_overlay, n5file_dir=n5_dir)
+    rccf_label_layer = layers.make_label_layer(label_ds, is_stereotaxic=is_stereotaxic)
+    scene_layers = [image_layer, rccf_label_layer]
 
     ###**************####
     # create statistical overlay layers
@@ -90,6 +83,8 @@ def single_image_scene(data_file: str, label_precomputed_file: str, data_ds: Dat
     # for each, copy RCCF labels layer into a new layer
     # update the lookup table
     # will use the same label precomputed file for all
+    # TODO: i think this is not where/how i want this
+        # update make_label_layer to handle the stats LUT too?
     for lut_file in overlay_layers:
         lut_dict = convert_lut_file(lut_file)
         new_layer = rccf_label_layer.copy()
@@ -98,9 +93,9 @@ def single_image_scene(data_file: str, label_precomputed_file: str, data_ds: Dat
         new_layer["segmentColors"] = lut_dict
         new_layer["visible"] = False
         new_layer["opacity"] = 0.5
-        layers.append(new_layer)
+        scene_layers.append(new_layer)
 
-    data = make_scene(layers, label_ds.voxel_size, get_crossSectionScale_factor(data_ds.voxel_size[0]))
+    data = make_scene(scene_layers, label_ds.voxel_size, get_crossSectionScale_factor(data_ds.voxel_size[0]))
 
     logging.debug("final form of data dict: \n{}".format(data))
     return data
@@ -113,74 +108,6 @@ def write_grayscale_json(n5_filepath: str, label_precomputed_file: str, data_ds:
     n5_dir,n5_filename = os.path.split(n5_filepath)
     scene = single_image_scene(n5_filename, label_precomputed_file, data_ds, label_ds, n5_dir, is_stereotaxic=is_stereotaxic, overlay_layers=overlay_layers, color_overlay=color_overlay)
     write_freshscreen_display_json(scene, n5_filename, output_file)
-
-
-def setup_rccf_label_layer(label_precomputed_file: str, label_ds: Dataset, is_stereotaxic=True):
-    rccf_label_layer = {
-        "type": "segmentation",
-        "source": {
-            "url": label_ds.url,
-            "transform": source_transform(label_ds.space_directions, label_ds.space_origin,label_ds.voxel_size,label_ds.voxel_size, is_stereotaxic=is_stereotaxic),
-            "subsources": {"default": True, "bounds": False, "properties": True, "mesh": True},
-            "enableDefaultSubsources": False,
-        },
-        "tab": "source",
-        "selectedAlpha": 0.6,
-        "notSelectedAlpha": 0.1,
-        "ignoreNullVisibleSet": False,
-        "name": "{} {}".format(label_ds.runno, label_ds.contrast),
-        "segmentColors": load_segment_colors("RCCF"),
-    }
-    return rccf_label_layer
-
-
-def setup_one_image_layer(data_file: str, data_ds: Dataset, label_ds: Dataset, is_stereotaxic=True, color_overlay: str="white", n5file_dir=None):
-    """sets up one data layer in a neuroglancer scene
-    call this one for a typical scene with one volume
-    called three times for color images (1x per channel)
-        color_overlay should be None for RGB color images (like TDI_color) as it is only meant for coloring lightsheet images
-    """
-    image_layer = {
-        "type": "image",
-        "source": {
-            "url": data_ds.url,
-            "transform": source_transform(data_ds.space_directions, data_ds.space_origin,data_ds.voxel_size,label_ds.voxel_size, is_stereotaxic=is_stereotaxic),
-        },
-        "tab": "rendering",
-        "opacity": 1,
-    }
-
-    # edit the layer name
-    # TODO: this solution will probably only work once, for DMBA, today (april 3 2025)
-    if is_stereotaxic and "DMBA-LS" in data_ds.filename:  # use this as an indicator we are working with a DMBA atlas dataset
-        # this is to solve an issue where lsfm datasets are getting named "DMBA-LS CD31" for example, omitting the individual's specimen ID number
-        # ONLY RUN ON LSFM DATASETS
-        spec_id = data_ds.filename.split("_")[1]
-        image_layer["name"] = "{} {} {}".format(data_ds.runno, spec_id, data_ds.contrast)
-    else:
-        image_layer["name"] = "{} {}".format(data_ds.runno, data_ds.contrast)
-
-    # update shader controls (default window and level)
-    # range is range of data to be rendered on screen
-    # window is range of the slider the user can use to edit the range in the GUI
-    # data file is n5 file basename
-    # assume it exists within freshscreen library -- the output dir (where we will write the output json)
-    # TODO: i should also look at the s3 bucket to find the data. maybe i am updating a file that has already been deleted off the local bucket
-    # useful for updating/reprocessing old data which may come to be necessary
-    display_range = data_ds.display_range
-    color = color_overlay if color_overlay is not None else data_ds.default_color
-    if display_range is None:
-        display_range = {"range": [0,1],"window":[0,1]}
-
-    if data_ds.kind != "color":
-        image_layer["shaderControls"] = {"normalized": display_range}
-        image_layer["shader"] = grayscale_shader(color)
-    else:
-        image_layer["shaderControls"] = {"black": display_range["range"][0]/255}
-        image_layer["shaderControls"] = {"white": display_range["range"][1]/255}
-        image_layer["shader"] = RGB_SHADER
-
-    return image_layer
 
 
 # !!! this one ONLY gets heirarchial data from freshscreen.
