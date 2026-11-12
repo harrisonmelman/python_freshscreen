@@ -8,6 +8,7 @@ import logging
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 from freshscreen import ingest
 from freshscreen import layers
@@ -70,10 +71,9 @@ def single_image_scene(data_ds: Dataset, label_ds: Dataset, is_stereotaxic=True,
         2) labelset
             one for each SPECIMEN. should be the same parameters for all (except origin transform)"""
 
-
-    image_layer = layers.make_image_layer(data_ds, label_ds.voxel_size, is_stereotaxic=is_stereotaxic, color_overlay=color_overlay)
-    rccf_label_layer = layers.make_label_layer(label_ds, is_stereotaxic=is_stereotaxic)
-    scene_layers = [image_layer, rccf_label_layer]
+    scene_layers = []
+    scene_layers.append(layers.make_image_layer(data_ds, label_ds.voxel_size, is_stereotaxic=is_stereotaxic, default_color=color_overlay))
+    scene_layers.append(layers.make_label_layer(label_ds, is_stereotaxic=is_stereotaxic))
 
     ###**************####
     # create statistical overlay layers
@@ -82,16 +82,12 @@ def single_image_scene(data_ds: Dataset, label_ds: Dataset, is_stereotaxic=True,
     # for each, copy RCCF labels layer into a new layer
     # update the lookup table
     # will use the same label precomputed file for all
-    # TODO: i think this is not where/how i want this
-        # update make_label_layer to handle the stats LUT too?
     for lut_file in overlay_layers:
         lut_dict = convert_lut_file(lut_file)
-        new_layer = rccf_label_layer.copy()
-        # update the lut
-        new_layer["name"] = os.path.basename(lut_file).split(".")[0]
-        new_layer["segmentColors"] = lut_dict
-        new_layer["visible"] = False
-        new_layer["opacity"] = 0.5
+        name = Path(lut_file).stem
+        new_layer = layers.make_label_layer(label_ds, is_stereotaxic=is_stereotaxic, segment_colors=lut_dict, name=name)
+        new_layer["visible"] = False  # this makes this layer off by default
+        new_layer["opacity"] = 0.5    # unsure if i want to keep this line
         scene_layers.append(new_layer)
 
     data = make_scene(scene_layers, label_ds.voxel_size, get_crossSectionScale_factor(data_ds.voxel_size[0]))

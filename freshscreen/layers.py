@@ -7,12 +7,18 @@ from .shaders import grayscale_shader, RGB_SHADER
 #def label_layer(ds, is_stereotaxic=True, segment_colors=None, name=None) -> dict:
 
 
-def make_label_layer(label_ds: Dataset, is_stereotaxic=True):
+def make_label_layer(label_ds: Dataset, is_stereotaxic=True, segment_colors=None, name=None):
+    if segment_colors is None:
+        segment_colors = load_segment_colors("RCCF")
+    if name is None:
+        name = "{} {}".format(label_ds.runno, label_ds.contrast)
+    xform = source_transform(label_ds.space_directions, label_ds.space_origin,label_ds.voxel_size,\
+                             label_ds.voxel_size, is_stereotaxic=is_stereotaxic)
     rccf_label_layer = {
         "type": "segmentation",
         "source": {
             "url": label_ds.url,
-            "transform": source_transform(label_ds.space_directions, label_ds.space_origin,label_ds.voxel_size,label_ds.voxel_size, is_stereotaxic=is_stereotaxic),
+            "transform": xform,
             "subsources": {"default": True, "bounds": False, "properties": True, "mesh": True},
             "enableDefaultSubsources": False,
         },
@@ -20,14 +26,14 @@ def make_label_layer(label_ds: Dataset, is_stereotaxic=True):
         "selectedAlpha": 0.6,
         "notSelectedAlpha": 0.1,
         "ignoreNullVisibleSet": False,
-        "name": "{} {}".format(label_ds.runno, label_ds.contrast),
-        "segmentColors": load_segment_colors("RCCF"),
+        "name": name,
+        "segmentColors": segment_colors,
     }
     return rccf_label_layer
 
 
 # output_voxel_size will usually come from label_ds.voxel_size
-def make_image_layer(data_ds: Dataset, output_voxel_size, is_stereotaxic=True, color_overlay: str|None=None):
+def make_image_layer(data_ds: Dataset, output_voxel_size, is_stereotaxic=True, default_color: str|None=None):
     """sets up one data layer in a neuroglancer scene
     call this one for a typical scene with one volume
     called three times for color images (1x per channel)
@@ -61,7 +67,7 @@ def make_image_layer(data_ds: Dataset, output_voxel_size, is_stereotaxic=True, c
     # TODO: i should also look at the s3 bucket to find the data. maybe i am updating a file that has already been deleted off the local bucket
     # useful for updating/reprocessing old data which may come to be necessary
     display_range = data_ds.display_range
-    color = color_overlay if color_overlay is not None else data_ds.default_color
+    color = default_color if default_color is not None else data_ds.default_color
     if display_range is None:
         display_range = {"range": [0,1],"window":[0,1]}
 
