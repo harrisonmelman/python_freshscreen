@@ -26,7 +26,8 @@ def make_label_layer(label_ds: Dataset, is_stereotaxic=True):
     return rccf_label_layer
 
 
-def make_image_layer(data_ds: Dataset, label_ds: Dataset, is_stereotaxic=True, color_overlay: str="white", n5file_dir=None):
+# output_voxel_size will usually come from label_ds.voxel_size
+def make_image_layer(data_ds: Dataset, output_voxel_size, is_stereotaxic=True, color_overlay: str|None=None):
     """sets up one data layer in a neuroglancer scene
     call this one for a typical scene with one volume
     called three times for color images (1x per channel)
@@ -36,7 +37,7 @@ def make_image_layer(data_ds: Dataset, label_ds: Dataset, is_stereotaxic=True, c
         "type": "image",
         "source": {
             "url": data_ds.url,
-            "transform": source_transform(data_ds.space_directions, data_ds.space_origin,data_ds.voxel_size,label_ds.voxel_size, is_stereotaxic=is_stereotaxic),
+            "transform": source_transform(data_ds.space_directions, data_ds.space_origin,data_ds.voxel_size,output_voxel_size, is_stereotaxic=is_stereotaxic),
         },
         "tab": "rendering",
         "opacity": 1,

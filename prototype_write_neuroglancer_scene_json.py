@@ -33,7 +33,7 @@ def make_scene(scene_layers: list, voxel_sizes: list, cross_section_scale: float
     }
 
 
-def single_image_scene(data_file: str, label_precomputed_file: str, data_ds: Dataset, label_ds: Dataset, n5_dir: str, is_stereotaxic=True, overlay_layers=[], color_overlay: str="white"):
+def single_image_scene(data_ds: Dataset, label_ds: Dataset, is_stereotaxic=True, overlay_layers=[], color_overlay: str|None=None):
     """Function to build the scene for our most typical use case: one image volume and one labelset
         inputs:
         data_file -- name of the root folder of data file, as it sits on S3
@@ -69,10 +69,9 @@ def single_image_scene(data_file: str, label_precomputed_file: str, data_ds: Dat
                 shader controls - volume only
         2) labelset
             one for each SPECIMEN. should be the same parameters for all (except origin transform)"""
-    _,data_file = os.path.split(data_file)
 
 
-    image_layer = layers.make_image_layer(data_ds, label_ds, is_stereotaxic=is_stereotaxic, color_overlay=color_overlay, n5file_dir=n5_dir)
+    image_layer = layers.make_image_layer(data_ds, label_ds.voxel_size, is_stereotaxic=is_stereotaxic, color_overlay=color_overlay)
     rccf_label_layer = layers.make_label_layer(label_ds, is_stereotaxic=is_stereotaxic)
     scene_layers = [image_layer, rccf_label_layer]
 
@@ -101,13 +100,12 @@ def single_image_scene(data_file: str, label_precomputed_file: str, data_ds: Dat
     return data
 
 
-def write_grayscale_json(n5_filepath: str, label_precomputed_file: str, data_ds: Dataset, label_ds: Dataset, output_file: str, is_stereotaxic=True, overlay_layers=[], color_overlay: str="white"):
+def write_grayscale_json(data_ds: Dataset, label_ds: Dataset, output_file: str, is_stereotaxic=True, overlay_layers=[], color_overlay: str|None=None):
     """builds the scene for one image volume and writes it to output_file as a freshscreen display json
 
     the n5 file is expected to be in the same folder as output_file."""
-    n5_dir,n5_filename = os.path.split(n5_filepath)
-    scene = single_image_scene(n5_filename, label_precomputed_file, data_ds, label_ds, n5_dir, is_stereotaxic=is_stereotaxic, overlay_layers=overlay_layers, color_overlay=color_overlay)
-    write_freshscreen_display_json(scene, n5_filename, output_file)
+    scene = single_image_scene(data_ds, label_ds, is_stereotaxic=is_stereotaxic, overlay_layers=overlay_layers, color_overlay=color_overlay)
+    write_freshscreen_display_json(scene, data_ds.filename, output_file)
 
 
 # !!! this one ONLY gets heirarchial data from freshscreen.
@@ -155,7 +153,7 @@ def get_file_list_from_freshscreen(spec_id_fresh: str, contrast_list: list=[]):
 
 
 def process_one_image(n5_filepath: str, output_dir: str, data_nhdr_file: str, label_nhdr_file: str,\
-                    label_precomputed_file: str=None, is_stereotaxic=True, overlay_layers=[], color_overlay: str="white"):
+                    label_precomputed_file: str|None=None, is_stereotaxic=True, overlay_layers=[], color_overlay: str|None=None):
     """Setup Neuroglancer scene and write the Freshscreen display JSON for one n5 file
 
     n5_file = full file path to the n5 file in local storage (within B:/freshscreen_library probably)
@@ -184,10 +182,11 @@ def process_one_image(n5_filepath: str, output_dir: str, data_nhdr_file: str, la
     logging.info("\tfilename = {}".format(n5_filepath))
     logging.info("\tlabel_precomputed_file = {}".format(label_precomputed_file))
     logging.info("\toutput_file = {}".format(output_file))
-    write_grayscale_json(n5_filepath, label_precomputed_file, volume_dataset, label_dataset, output_file, is_stereotaxic=is_stereotaxic, overlay_layers=overlay_layers, color_overlay=color_overlay)
+    # TODO: this function is probably redundant, refactor
+    write_grayscale_json(volume_dataset, label_dataset, output_file, is_stereotaxic=is_stereotaxic, overlay_layers=overlay_layers, color_overlay=color_overlay)
 
 
-def loop_through_specimen_in_freshscreen(spec_id: str, output_dir: str, nhdr_dir: str, label_precomputed_file: str=None, contrast_list=[], is_stereotaxic=True):
+def loop_through_specimen_in_freshscreen(spec_id: str, output_dir: str, nhdr_dir: str, label_precomputed_file: str|None=None, contrast_list=[], is_stereotaxic=True):
     """loops through all n5 or precomputed files in s3 connected to the provided specimen id.  Skips over color files"""
 
     spec_id_fresh = spec_id.replace("_", "-") # follows freshscreen specifications i.e. no underscores allowed

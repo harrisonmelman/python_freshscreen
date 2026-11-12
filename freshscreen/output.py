@@ -36,7 +36,7 @@ def write_dict_to_json_file(file: str, data: dict):
         json.dump(data, f, ensure_ascii=False, cls=NpEncoder)
 
 
-def convert_json_to_url(file: str):
+def convert_json_to_url(file):
     """returns a shareable neuroglancer link for a scene, given either a json string or the path to a json file"""
     if "{" in file:
         # a JSON string. Do not strip whitespace: shader code like "#uicontrol invlerp" needs its spaces
