@@ -75,8 +75,10 @@ def make_image_layer(data_ds: Dataset, output_voxel_size, is_stereotaxic=True, d
         image_layer["shaderControls"] = {"normalized": display_range}
         image_layer["shader"] = grayscale_shader(color)
     else:
-        image_layer["shaderControls"] = {"black": display_range["range"][0]/255}
-        image_layer["shaderControls"] = {"white": display_range["range"][1]/255}
+        image_layer["shaderControls"] = {
+            "black": display_range["range"][0] / 255,
+            "white": display_range["range"][1] / 255,
+        }
         image_layer["shader"] = RGB_SHADER
 
     return image_layer
