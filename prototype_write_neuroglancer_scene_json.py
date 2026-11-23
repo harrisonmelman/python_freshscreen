@@ -185,6 +185,27 @@ def process_one_image(n5_filepath: str, output_dir: str, data_nhdr_file: str, la
     write_grayscale_json(volume_dataset, label_dataset, output_file, is_stereotaxic=is_stereotaxic, overlay_layers=overlay_layers, color_overlay=color_overlay)
 
 
+def process_one_image_from_s3(n5_name: str, label_precomputed_name: str, output_dir: str,
+                              is_stereotaxic=True, overlay_layers=None, color_overlay: str|None=None):
+    """Same as process_one_image, but reads everything from S3, so no local freshscreen library is needed
+
+    n5_name = S3 basename of the n5, e.g. 15mo-WT-M_N02_dwi.n5
+    label_precomputed_name = S3 basename of the labels, e.g. 15mo-WT-M_N90_RCCF_labels.precomputed
+    output_dir = local directory to write the display json into (uploading it is a separate step)
+
+    Geometry comes from the _M4D.nhdr uploaded next to each dataset. The display range comes from one
+    small pyramid level cached in CACHE_DIR (see freshscreen/s3.py).
+    """
+    n5_name = os.path.basename(n5_name.rstrip("/"))
+    if "label" in n5_name.lower() or "gre" in n5_name.lower():
+        return
+    output_file = pathjoin(output_dir, "{}.json".format(n5_name))
+    volume_dataset = ingest.dataset_from_s3(n5_name)
+    label_dataset = ingest.labelset_from_s3(label_precomputed_name)
+    logging.info("PROCESSING %s from S3 -> %s", n5_name, output_file)
+    write_grayscale_json(volume_dataset, label_dataset, output_file, is_stereotaxic=is_stereotaxic, overlay_layers=overlay_layers, color_overlay=color_overlay)
+
+
 def loop_through_specimen_in_freshscreen(spec_id: str, output_dir: str, nhdr_dir: str, label_precomputed_file: str|None=None, contrast_list=None, is_stereotaxic=True):
     """loops through all n5 or precomputed files in s3 connected to the provided specimen id.  Skips over color files"""
 

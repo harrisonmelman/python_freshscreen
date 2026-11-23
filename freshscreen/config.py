@@ -1,4 +1,6 @@
 """Site constants: where data lives and which tools to call."""
+import os
+import shutil
 from pathlib import Path
 # Prepended to every S3 path. Example usage:
 #   n5 url          = pathjoin(N5_PREFIX, filename, N5_SUFFIX)
@@ -16,7 +18,17 @@ NEUROGLANCER_URL = "https://neuroglancer.freshscreen.com"
 
 LIGHTSHEET_CONTRASTS = ["NeuN", "autof", "Thy1", "MBP", "ChAT"]
 
-RCLONE = "K:/DevApps/rclone-v1.58.1-windows-amd64/rclone.exe"
+# rclone executable: $FRESHSCREEN_RCLONE, else rclone on the PATH, else the old Windows workstation install
+RCLONE = os.environ.get("FRESHSCREEN_RCLONE") or shutil.which("rclone") or "K:/DevApps/rclone-v1.58.1-windows-amd64/rclone.exe"
+
+# rclone remotes. Remote names come from each computer's rclone.conf, so they can be overridden per machine.
+# DATA_REMOTE holds the n5/precomputed datasets and their _M4D.nhdr headers (same place N5_PREFIX points at).
+# JSON_REMOTE is where the freshscreen display jsons are published.
+DATA_REMOTE = os.environ.get("FRESHSCREEN_DATA_REMOTE", "ceph:freshscreen/dh-civm-public")
+JSON_REMOTE = os.environ.get("FRESHSCREEN_JSON_REMOTE", "d3mof5o:d3mof5o")
+
+# Local copies of small n5 pyramid levels, used to compute display ranges. Safe to delete at any time.
+CACHE_DIR = Path(os.environ.get("FRESHSCREEN_CACHE", Path.home() / ".cache" / "freshscreen"))
 
 # resolve converts relative path to abspath and resolves any links
 REPO_DIR = Path(__file__).resolve().parent.parent

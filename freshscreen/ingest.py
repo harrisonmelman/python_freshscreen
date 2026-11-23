@@ -11,6 +11,7 @@ from freshscreen.geometry import get_voxel_size_from_color_nhdr, get_voxel_size_
 from freshscreen.display_range import compute_display_range
 from freshscreen.dataset import Dataset
 from freshscreen.contrasts import get_default_color_overlay
+from freshscreen import s3
 
 
 def find_nhdr_file(runno: str, contrast: str="dwi", local_search_dir: str=None):
@@ -149,3 +150,55 @@ def labelset_from_files(label_nhdr_file, precomputed_path):
     ds = Dataset(precomputed_path, runno, contrast, kind, url, voxel_size,\
                  space_directions, space_origin, age=age)
     return ds
+
+
+def _spatial_from_header(header: dict):
+    """space directions (3x3, mm), space origin (mm) and voxel size (m) from an nhdr header, as plain python lists
+
+    Color headers have a 'none' row for the channel axis (pynrrd reads it as NaN), in any position.
+    Dropping it leaves the 3 spatial axes in order, with the color volume's own voxel size."""
+    sd = np.asarray(header["space directions"], dtype=float)
+    sd = sd[~np.isnan(sd).any(axis=1)]
+    voxel_size = [float(x) for x in get_voxel_size_from_nhdr_dict({"space directions": sd})]
+    return sd.tolist(), np.asarray(header["space origin"], dtype=float).tolist(), voxel_size
+
+
+def dataset_from_s3(n5_name: str) -> Dataset:
+    """builds a Dataset for an n5 that is already on S3. needs no local files.
+
+    n5_name is the S3 basename, e.g. 15mo-WT-M_N02_dwi.n5 (a full path is fine, only the basename is used).
+    Reads the _M4D.nhdr uploaded next to it, and caches one small pyramid level for the display range."""
+    n5_name = os.path.basename(n5_name.rstrip("/"))
+    runno = get_runno_from_filename(n5_name)
+    space_directions, space_origin, voxel_size = _spatial_from_header(s3.read_nhdr_header(n5_name))
+    return Dataset(
+        filename=n5_name,
+        runno=runno,
+        contrast=get_contrast_from_filename(n5_name),
+        kind="color" if "color" in n5_name.lower() else "image",
+        url=str(get_s3_url_from_file_basename(n5_name)),
+        voxel_size=voxel_size,
+        space_directions=space_directions,
+        space_origin=space_origin,
+        default_color=get_default_color_overlay(n5_name),
+        display_range=compute_display_range(str(s3.cache_n5_level(n5_name))),
+        age=get_age_from_group(runno),
+    )
+
+
+def labelset_from_s3(precomputed_name: str) -> Dataset:
+    """builds the labels Dataset for a precomputed label volume that is already on S3, from its _M4D.nhdr"""
+    precomputed_name = os.path.basename(precomputed_name.rstrip("/"))
+    runno = get_runno_from_filename(precomputed_name)
+    space_directions, space_origin, voxel_size = _spatial_from_header(s3.read_nhdr_header(precomputed_name))
+    return Dataset(
+        filename=precomputed_name,
+        runno=runno,
+        contrast=get_contrast_from_filename(precomputed_name),
+        kind="labels",
+        url=str(get_s3_url_from_file_basename(precomputed_name)),
+        voxel_size=voxel_size,
+        space_directions=space_directions,
+        space_origin=space_origin,
+        age=get_age_from_group(runno),
+    )

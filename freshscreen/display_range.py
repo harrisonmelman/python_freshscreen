@@ -6,6 +6,9 @@ import zarr
 
 from .config import N5_SUFFIX
 
+# sample the finest pyramid level with at most this many voxels
+DEFAULT_MAX_VOXELS = 2000000
+
 
 def _pick_array(node, max_voxels):
     """Return an array to sample: the node itself, or the best pyramid level in a group."""
@@ -24,7 +27,7 @@ def _pick_array(node, max_voxels):
     return node[levels[-1]]
 
 
-def compute_display_range(n5_path, max_voxels=2000000, lower_pct=0.5, upper_pct=99.5, ignore_value=0, seed=0):
+def compute_display_range(n5_path, max_voxels=DEFAULT_MAX_VOXELS, lower_pct=0.5, upper_pct=99.5, ignore_value=0, seed=0):
     """returns {"range": [lo, hi], "window": [min, max]} for a Neuroglancer invlerp control
 
     range is the percentile window shown on screen; window is the extent of the slider."""
