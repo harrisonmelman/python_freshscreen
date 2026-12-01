@@ -92,7 +92,7 @@ def update_matrix_transform(xform_matrix: list, space_directions, space_origin, 
     # symmetric15um-aligned data. For DMBA-aligned data that puts Bregma at the center, so
     # shift by the anterior commissure offset instead; this matches previous behavior.
     if is_stereotaxic:
-        print(xform_matrix)
+        logging.debug(xform_matrix)
         for i in range(len(DMBA_OFFSET_CORRECTION)):
             xform_matrix[i][-1] = xform_matrix[i][-1] - (DMBA_OFFSET_CORRECTION[i] / label_voxel_sizes[i] / 1000)
 

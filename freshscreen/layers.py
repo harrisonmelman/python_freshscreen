@@ -4,9 +4,6 @@ from .luts import load_segment_colors
 from .dataset import Dataset
 from .shaders import grayscale_shader, RGB_SHADER
 
-#def image_layer(ds, output_voxel_size, is_stereotaxic=True, color="white") -> dict:
-#def label_layer(ds, is_stereotaxic=True, segment_colors=None, name=None) -> dict:
-
 
 def make_label_layer(label_ds: Dataset, is_stereotaxic=True, segment_colors=None, name=None):
     if segment_colors is None:

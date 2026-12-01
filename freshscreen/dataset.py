@@ -1,5 +1,5 @@
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import dataclass, asdict
 @dataclass
 class Dataset:
     """Class for keeping track of an n5 file on freshscreen and all of the relevant metadata
@@ -17,7 +17,13 @@ class Dataset:
     display_range: dict | None = None    # {"range": [...], "window": [...]}; None for labels
     age: str | None = None   # "15mo", parsed from the group prefix
 
-    def to_dict(self): ...
+    def to_dict(self):
+        return asdict(self)
+    # means this function is called on the class, not on an object of type Dataset
+    # creates a new dataset from a previously constructed python dict 
+    # because our Dataset class is an @dataclass it inherited an __init__ defined by the above defined fields
     @classmethod
-    def from_dict(cls, d): ...
+    def from_dict(cls, d):
+        # **d unpacks the dict into keyword arguments
+        return cls(**d)
 

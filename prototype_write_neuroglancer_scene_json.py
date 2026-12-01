@@ -5,6 +5,7 @@ from __future__ import annotations
 The helpers this module used to define now live in freshscreen/ and are re-exported
 here, so existing callers (prepare1image.py, make_displayJSON.py, the tests) keep working.
 """
+from __future__ import annotations
 import glob
 import logging
 import os

@@ -7,7 +7,6 @@ Only two things are ever read:
 Everything else in a scene is just the dataset's url.
 """
 from __future__ import annotations
-
 import io
 import logging
 import shutil
