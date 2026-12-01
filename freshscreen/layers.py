@@ -1,3 +1,4 @@
+from __future__ import annotations
 from .geometry import source_transform
 from .luts import load_segment_colors
 from .dataset import Dataset

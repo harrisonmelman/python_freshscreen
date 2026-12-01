@@ -1,3 +1,5 @@
+# because I wrote some things (type hints) on my local computer python 3.13 that 3.9 doesnt understand
+from __future__ import annotations
 """Scene building and S3 lookups that have not moved into the freshscreen package yet.
 
 The helpers this module used to define now live in freshscreen/ and are re-exported
@@ -16,9 +18,10 @@ from freshscreen.config import RCLONE, TEMP_DIR
 from freshscreen.contrasts import get_default_color_overlay
 from freshscreen.geometry import get_crossSectionScale_factor
 from freshscreen.naming import get_contrast_from_filename, get_runno_from_filename, pathjoin
-from freshscreen.output import  write_freshscreen_display_json 
+from freshscreen.output import  write_freshscreen_display_json
 from freshscreen.dataset import Dataset
 from freshscreen.luts import convert_lut_file
+
 
 
 def make_scene(scene_layers: list, voxel_sizes: list, cross_section_scale: float):
