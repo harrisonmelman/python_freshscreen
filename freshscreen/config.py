@@ -28,7 +28,19 @@ DATA_REMOTE = os.environ.get("FRESHSCREEN_DATA_REMOTE", "ceph:freshscreen/dh-civ
 JSON_REMOTE = os.environ.get("FRESHSCREEN_JSON_REMOTE", "d3mof5o:d3mof5o")
 
 # Local copies of small n5 pyramid levels, used to compute display ranges. Safe to delete at any time.
-CACHE_DIR = Path(os.environ.get("FRESHSCREEN_CACHE", Path.home() / ".cache" / "freshscreen"))
+# $FRESHSCREEN_CACHE, else the large B: data drive on Windows (Citrix's C: drive is small), else the home folder
+WINDOWS_CACHE_DIR = Path("B:/Freshscreen_Library/cache")
+
+
+def _default_cache_dir() -> Path:
+    if os.environ.get("FRESHSCREEN_CACHE"):
+        return Path(os.environ["FRESHSCREEN_CACHE"])
+    if os.name == "nt" and Path(WINDOWS_CACHE_DIR.anchor).is_dir():
+        return WINDOWS_CACHE_DIR
+    return Path.home() / ".cache" / "freshscreen"
+
+
+CACHE_DIR = _default_cache_dir()
 
 # resolve converts relative path to abspath and resolves any links
 REPO_DIR = Path(__file__).resolve().parent.parent
